@@ -32,4 +32,4 @@ if __name__ == "__main__":
     # ----------------------------------------------------
 
     # Call the workflow to compute statistics.
-    computation_workflow.compute_statistics_in_workflow(execution_unique_keys_str_and_values_mixed_type_dict=execution_unique_keys_str_and_values_mixed_type_dict, motortraining_unique_keys_str_and_values_mixed_type_dict=motortraining_unique_keys_str_and_values_mixed_type_dict)
+    computation_workflow.compute_statistics_of_tiff_files_in_workflow(execution_unique_keys_str_and_values_mixed_type_dict=execution_unique_keys_str_and_values_mixed_type_dict, motortraining_unique_keys_str_and_values_mixed_type_dict=motortraining_unique_keys_str_and_values_mixed_type_dict)

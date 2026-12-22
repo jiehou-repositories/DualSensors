@@ -12,7 +12,7 @@ from src.computation.gpu.availability import check_availability_of_gpu
 from src.computation.statistics_computation import load_tiff_and_assign_batches_to_compute_statistics_of_frames
 
 
-def compute_statistics_in_workflow(execution_unique_keys_str_and_values_mixed_type_dict: dict[str: bool | int | str], motortraining_unique_keys_str_and_values_mixed_type_dict: dict[str: bool | int | str]):
+def compute_statistics_of_tiff_files_in_workflow(execution_unique_keys_str_and_values_mixed_type_dict: dict[str: bool | int | str], motortraining_unique_keys_str_and_values_mixed_type_dict: dict[str: bool | int | str]):
     """
         Given settings of mice, locate TIFF files and compute statistics.
         
@@ -54,7 +54,7 @@ def compute_statistics_in_workflow(execution_unique_keys_str_and_values_mixed_ty
                 for tiff_extension_str in (".tif", ".tiff", ".TIF", ".TIFF"):
 
                     # Get the file path object of the TIFF.
-                    tiff_file_path_object = Path(root_str) / sensor_str / "raw" / mouse_name_str / (tiff_file_name_without_type_str + tiff_extension_str)
+                    tiff_file_path_object = Path(root_str) / "raw" / mouse_name_str / (tiff_file_name_without_type_str + tiff_extension_str)
 
                     # If the current TIFF file exists:
                     if tiff_file_path_object.is_file():
@@ -72,7 +72,7 @@ def compute_statistics_in_workflow(execution_unique_keys_str_and_values_mixed_ty
                     raise FileNotFoundError(f"No TIFF file of {tiff_file_name_without_type_str}")
 
                 # Get the file path object of the statistics.
-                statistics_file_path_object = Path(root_str) / sensor_str / "processed" / mouse_name_str / day_str / training_str / channel_str / (tiff_file_name_without_type_str + "_statistics.csv")
+                statistics_file_path_object = Path(root_str) / "processed" / sensor_str / mouse_name_str / day_str / training_str / channel_str / (tiff_file_name_without_type_str + "_statistics.csv")
 
                 # Create the output directory.
                 statistics_file_path_object.parent.mkdir(parents=True, exist_ok=True)
