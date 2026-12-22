@@ -1,0 +1,19 @@
+{
+  "sensor": "dual",
+  "mice": {
+    "CN166": {"root": "D:/", "sex": "Male", "type": "WT"},
+    "CN173": {"root": "D:/", "sex": "Male", "type": "WT"},
+    "CN202": {"root": "D:/", "sex": "Male", "type": "WT"},
+    "CN204": {"root": "D:/", "sex": "Male", "type": "WT"}
+  },
+  "days": ["day1", "day2", "day3", "day4", "day5", "day6", "day7", "day8", "day9", "day10", "day11", "day12", "day13", "day14"],
+  "training": "motortraining",
+  "channels": ["channel1", "channel2"],
+  "start": "00:00",
+  "end": "24:00",
+  "times": ["01:59", "03:59", "05:59", "07:59", "09:59", "11:59", "13:59", "15:59", "17:59", "19:59", "21:59"],
+  "labels": ["0-Start", "15-Up", "30-Up", "45-Up", "60-Up", "0-Up", "0-Down", "60-Down", "45-Down", "30-Down", "15-Down", "0-End"],
+  "windows": [[0.0, 1.0], [0.0, 0.5], [0.5, 1.0], [0.0, 0.33], [0.33, 0.66], [0.66, 1.0]],
+  "signals": ["raw", "exp"],
+  "statistic": "mean"
+}

@@ -1,0 +1,4 @@
+{
+  "device": "gpu",
+  "batch_size": 64
+}
