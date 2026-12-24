@@ -1,4 +1,5 @@
 {
   "device": "gpu",
-  "batch_size": 64
+  "batch_size": 64,
+  "patches": [[8, 8], [32, 32]]
 }

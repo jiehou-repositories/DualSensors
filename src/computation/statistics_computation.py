@@ -8,6 +8,9 @@ from pandas import DataFrame
 # Import to access paths of files.
 from pathlib import Path
 
+# Import to compute.
+from src.computation import patch_separation
+
 # Import to assign batches.
 from src.computation.gpu.batches import assign_batches
 
@@ -59,6 +62,105 @@ def load_tiff_and_assign_batches_to_compute_statistics_of_frames(tiff_file_path_
 
     # Combine statistics from all batches.
     return pd.concat(batches_statistics_dataframe_object_1d_list, ignore_index=True)
+
+
+def load_tiff_and_assign_batches_to_compute_statistics_of_patches(tiff_file_path_object: Path, xp: ModuleType, number_of_patches_in_rows_of_a_frame_int: int, number_of_patches_in_columns_of_a_frame_int: int, batch_size_int: int = 64) -> list[list[DataFrame]]:
+    """
+        Given a Path object of a TIFF file, assign it into batches, separate frames into patches, and compute statistics for each batch.
+
+        Arguments:
+            tiff_file_path_object (Path)
+                The Path object of a TIFF file.
+            xp (ModuleType).
+                The ModuleType denoting either cp or np to compute arrays based on GPU or CPU.
+            number_of_patches_in_rows_of_a_frame_int (int).
+                The integer denoting the number of patches in rows of a frame.
+            number_of_patches_in_columns_of_a_frame_int (int).
+                The integer denoting the number of patches in columns of a frame.
+            batch_size_int (int).
+                Default value is 64.
+                The integer denoting the number of frames in one batch.
+
+        Returns:
+             (list[list[DataFrame]]).
+                The 2-dimensional list containing statistics of all patches.
+                The statistics of a patch is stored at the corresponding coordinates.
+    """
+
+    # Initialize a 2-dimensional list to store statistics of patches as batches.
+    batches_statistics_dataframe_object_2d_list = [[[] for _ in range(number_of_patches_in_columns_of_a_frame_int)] for _ in range(number_of_patches_in_rows_of_a_frame_int)]
+
+    # Open the TIFF file.
+    with tifffile.TiffFile(tiff_file_path_object) as tiff_file_object:
+
+        # Iterate through batches of frames.
+        for start_frame_index_int, batch_frames_float_3d_array in assign_batches(tiff_file_object=tiff_file_object, batch_size_int=batch_size_int):
+
+            # Separate frames in batches into patches in batches.
+            batch_transposed_reshaped_frames_as_patches_float_5d_array = patch_separation.separate_patches(frames_float_3d_array=batch_frames_float_3d_array, number_of_patches_in_rows_of_a_frame_int=number_of_patches_in_rows_of_a_frame_int, number_of_patches_in_columns_of_a_frame_int=number_of_patches_in_columns_of_a_frame_int)
+
+            # Get all sizes of patches.
+            number_of_frames_int, number_of_patches_in_rows_of_a_frame_int, number_of_patches_in_columns_of_a_frame_int, patch_number_of_rows_int, patch_number_of_columns_int = batch_transposed_reshaped_frames_as_patches_float_5d_array.shape
+
+            # Compress patches into one dimension.
+            batch_reshaped_patches_float_3d_array = batch_transposed_reshaped_frames_as_patches_float_5d_array.reshape(-1, batch_transposed_reshaped_frames_as_patches_float_5d_array.shape[3], batch_transposed_reshaped_frames_as_patches_float_5d_array.shape[4])
+
+            # Compute statistics of the current batch.
+            batch_patches_statistics_dataframe_object = compute_statistics_of_frames(frames_float_3d_array=batch_reshaped_patches_float_3d_array, start_frame_index_int=start_frame_index_int, xp=xp)
+
+            # Set the frame index for the statistics of each patch. Repeat the same index of a frame for the number of patches in a frame.
+            batch_patches_statistics_dataframe_object["indices_of_frames"] = np.repeat(np.arange(start_frame_index_int, start_frame_index_int + number_of_frames_int), number_of_patches_in_rows_of_a_frame_int * number_of_patches_in_columns_of_a_frame_int)
+
+            # Repeat indices of patches for the number of patches in a frame. Separate them into row indices and column indices.
+            patches_row_indices_int_1d_array, patches_column_indices_int_1d_array = np.divmod(np.tile(np.arange(number_of_patches_in_rows_of_a_frame_int * number_of_patches_in_columns_of_a_frame_int), number_of_frames_int), number_of_patches_in_columns_of_a_frame_int)
+
+            # Get all indices of row pixels in a patch.
+            row_pixels_indices_int_1d_array = np.arange(number_of_patches_in_rows_of_a_frame_int + 1) * patch_number_of_rows_int // number_of_patches_in_rows_of_a_frame_int
+
+            # Get all indices of column pixels in a patch.
+            column_pixels_indices_int_1d_array = np.arange(number_of_patches_in_columns_of_a_frame_int + 1) * patch_number_of_columns_int // number_of_patches_in_columns_of_a_frame_int
+
+            # Get locations of patches and pixels for all patches into a dictionary.
+            locations_str_and_indices_int_1d_array_dict = pd.DataFrame(
+                dict(
+                    row_patch_index=patches_row_indices_int_1d_array, column_patch_index=patches_column_indices_int_1d_array,
+                    start_row_pixel_index=row_pixels_indices_int_1d_array[patches_row_indices_int_1d_array], end_row_pixel_index=row_pixels_indices_int_1d_array[patches_row_indices_int_1d_array + 1],
+                    start_column_pixel_index=column_pixels_indices_int_1d_array[patches_column_indices_int_1d_array], end_column_pixel_index=column_pixels_indices_int_1d_array[patches_column_indices_int_1d_array + 1]
+                )
+            )
+
+            # Get the complete statistics.
+            complete_batch_patches_statistics_dataframe_object = pd.concat([batch_patches_statistics_dataframe_object.iloc[:, :1], locations_str_and_indices_int_1d_array_dict, batch_patches_statistics_dataframe_object.iloc[:, 1:]], axis=1)
+
+            # Iterate through patch rows.
+            for patch_row_index_int in range(number_of_patches_in_rows_of_a_frame_int):
+
+                # Iterate through patch columns.
+                for patch_column_index_int in range(number_of_patches_in_columns_of_a_frame_int):
+
+                    # Compute the local patch index.
+                    patch_index_int = patch_row_index_int * number_of_patches_in_columns_of_a_frame_int + patch_column_index_int
+
+                    # Extract statistics of the same patch across frames. Each step can skip the number of patches in a frame.
+                    patch_dataframe_object = complete_batch_patches_statistics_dataframe_object.iloc[patch_index_int::number_of_patches_in_rows_of_a_frame_int * number_of_patches_in_columns_of_a_frame_int].reset_index(drop=True)
+
+                    # Store the DataFrame.
+                    batches_statistics_dataframe_object_2d_list[patch_row_index_int][patch_column_index_int].append(patch_dataframe_object)
+
+    # Iterate through patch rows.
+    for patch_row_index_int in range(number_of_patches_in_rows_of_a_frame_int):
+
+        # Iterate through patch columns.
+        for patch_column_index_int in range(number_of_patches_in_columns_of_a_frame_int):
+
+            # Get all statistics of the current patch.
+            patch_dataframe_object_1d_list = batches_statistics_dataframe_object_2d_list[patch_row_index_int][patch_column_index_int]
+
+            # Combine statistics of the current patch from all batches.
+            batches_statistics_dataframe_object_2d_list[patch_row_index_int][patch_column_index_int] = pd.concat(patch_dataframe_object_1d_list, ignore_index=True)
+
+    # Return statistics of all patches.
+    return batches_statistics_dataframe_object_2d_list
 
 
 def compute_statistics_of_frames(frames_float_3d_array: np.ndarray, start_frame_index_int: int, xp: ModuleType) -> DataFrame:
